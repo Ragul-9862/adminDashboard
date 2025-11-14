@@ -62,6 +62,8 @@ export const SidebarProvider: React.FC<{ children: React.ReactNode }> = ({
     setOpenSubmenu((prev) => (prev === item ? null : item));
   };
 
+  
+
   return (
     <SidebarContext.Provider
       value={{

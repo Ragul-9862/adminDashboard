@@ -776,3 +776,13 @@ span.flatpickr-weekday,
 .simplebar-scrollbar.simplebar-visible:before {
   @apply opacity-100;
 }
+
+.table-products th,td{
+  padding: 10px;
+      vertical-align: middle;
+}
+
+.Toastify{
+
+  z-index: 10000 !important;
+}

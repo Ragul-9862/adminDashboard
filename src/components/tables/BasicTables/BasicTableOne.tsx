@@ -7,216 +7,345 @@ import {
 } from "../../ui/table";
 
 import Badge from "../../ui/badge/Badge";
+import { useEffect, useState } from "react";
+import api, { storage } from "../../../services/api";
+import { Pencil, Trash2, PlusCircle, Image as ImageIcon } from "lucide-react";
+import { toast } from "react-toastify";
 
-interface Order {
-  id: number;
-  user: {
-    image: string;
-    name: string;
-    role: string;
-  };
-  projectName: string;
-  team: {
-    images: string[];
-  };
-  status: string;
-  budget: string;
+import { useModal } from "../../../hooks/useModal";
+import { Modal } from "../../ui/modal";
+import Button from "../../ui/button/Button";
+import Input from "../../form/input/InputField";
+import Label from "../../form/Label";
+
+interface Product {
+  _id: string;
+  title: string;
+  description: string;
+  productImage: string;
+  category: { _id: string; name: string };
+  detailsContent: string;
 }
 
-// Define the table data using the interface
-const tableData: Order[] = [
-  {
-    id: 1,
-    user: {
-      image: "/images/user/user-17.jpg",
-      name: "Lindsey Curtis",
-      role: "Web Designer",
-    },
-    projectName: "Agency Website",
-    team: {
-      images: [
-        "/images/user/user-22.jpg",
-        "/images/user/user-23.jpg",
-        "/images/user/user-24.jpg",
-      ],
-    },
-    budget: "3.9K",
-    status: "Active",
-  },
-  {
-    id: 2,
-    user: {
-      image: "/images/user/user-18.jpg",
-      name: "Kaiya George",
-      role: "Project Manager",
-    },
-    projectName: "Technology",
-    team: {
-      images: ["/images/user/user-25.jpg", "/images/user/user-26.jpg"],
-    },
-    budget: "24.9K",
-    status: "Pending",
-  },
-  {
-    id: 3,
-    user: {
-      image: "/images/user/user-17.jpg",
-      name: "Zain Geidt",
-      role: "Content Writing",
-    },
-    projectName: "Blog Writing",
-    team: {
-      images: ["/images/user/user-27.jpg"],
-    },
-    budget: "12.7K",
-    status: "Active",
-  },
-  {
-    id: 4,
-    user: {
-      image: "/images/user/user-20.jpg",
-      name: "Abram Schleifer",
-      role: "Digital Marketer",
-    },
-    projectName: "Social Media",
-    team: {
-      images: [
-        "/images/user/user-28.jpg",
-        "/images/user/user-29.jpg",
-        "/images/user/user-30.jpg",
-      ],
-    },
-    budget: "2.8K",
-    status: "Cancel",
-  },
-  {
-    id: 5,
-    user: {
-      image: "/images/user/user-21.jpg",
-      name: "Carla George",
-      role: "Front-end Developer",
-    },
-    projectName: "Website",
-    team: {
-      images: [
-        "/images/user/user-31.jpg",
-        "/images/user/user-32.jpg",
-        "/images/user/user-33.jpg",
-      ],
-    },
-    budget: "4.5K",
-    status: "Active",
-  },
-];
+interface Category {
+  _id: string;
+  name: string;
+}
 
-export default function BasicTableOne() {
+export default function ProductTable() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+
+  const { isOpen, openModal, closeModal } = useModal();
+  const [isEdit, setIsEdit] = useState(false);
+  const [editProduct, setEditProduct] = useState<Product | null>(null);
+
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    category: "",
+    detailsContent: "",
+    productImage: null as File | null,
+  });
+
+  // ---------------------- DELETE MODAL STATES ----------------------
+  const [deleteModal, setDeleteModal] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  // ---------------------- FETCH PRODUCTS -----------------------
+  const fetchProducts = () => {
+    api
+      .get("/products")
+      .then((res) => setProducts(res.data))
+      .catch(() => toast.error("Failed to fetch products"));
+  };
+
+  // ---------------------- FETCH CATEGORIES -----------------------
+  const fetchCategories = () => {
+    api
+      .get("/category")
+      .then((res) => setCategories(res.data))
+      .catch(() => toast.error("Failed to load categories"));
+  };
+
+  useEffect(() => {
+    fetchProducts();
+    fetchCategories();
+  }, []);
+
+  // ----------------------------- SAVE PRODUCT ---------------------------
+  const handleSave = async (e: any) => {
+    e.preventDefault();
+
+    const data = new FormData();
+    Object.entries(form).forEach(([k, v]) => {
+      if (v) data.append(k, v as any);
+    });
+
+    try {
+      if (isEdit && editProduct) {
+        await api.put(`/products/${editProduct._id}`, data);
+        toast.success("Product updated successfully");
+      } else {
+        await api.post("/products", data);
+        toast.success("Product added successfully");
+      }
+
+      closeModal();
+      fetchProducts();
+    } catch {
+      toast.error("Failed to save product");
+    }
+  };
+
+  // ----------------------------- DELETE PRODUCT --------------------------
+  const confirmDelete = (id: string) => {
+    setDeleteId(id);
+    setDeleteModal(true);
+  };
+
+  const handleDelete = async () => {
+    if (!deleteId) return;
+
+    try {
+      await api.delete(`/products/${deleteId}`);
+      toast.success("Deleted successfully");
+      setDeleteModal(false);
+      fetchProducts();
+    } catch {
+      toast.error("Failed to delete");
+    }
+  };
+
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-white/[0.05] dark:bg-white/[0.03]">
-      <div className="max-w-full overflow-x-auto">
-        <Table>
-          {/* Table Header */}
-          <TableHeader className="border-b border-gray-100 dark:border-white/[0.05]">
-            <TableRow>
-              <TableCell
-                isHeader
-                className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
-              >
-                User
-              </TableCell>
-              <TableCell
-                isHeader
-                className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
-              >
-                Project Name
-              </TableCell>
-              <TableCell
-                isHeader
-                className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
-              >
-                Team
-              </TableCell>
-              <TableCell
-                isHeader
-                className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
-              >
-                Status
-              </TableCell>
-              <TableCell
-                isHeader
-                className="px-5 py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400"
-              >
-                Budget
-              </TableCell>
-            </TableRow>
-          </TableHeader>
+    <>
+      {/* HEADER */}
+      <div className="flex justify-between items-center mb-3">
+        <h2 className="text-lg font-semibold">All Products</h2>
 
-          {/* Table Body */}
-          <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
-            {tableData.map((order) => (
-              <TableRow key={order.id}>
-                <TableCell className="px-5 py-4 sm:px-6 text-start">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 overflow-hidden rounded-full">
-                      <img
-                        width={40}
-                        height={40}
-                        src={order.user.image}
-                        alt={order.user.name}
-                      />
-                    </div>
-                    <div>
-                      <span className="block font-medium text-gray-800 text-theme-sm dark:text-white/90">
-                        {order.user.name}
-                      </span>
-                      <span className="block text-gray-500 text-theme-xs dark:text-gray-400">
-                        {order.user.role}
-                      </span>
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell className="px-4 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">
-                  {order.projectName}
-                </TableCell>
-                <TableCell className="px-4 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">
-                  <div className="flex -space-x-2">
-                    {order.team.images.map((teamImage, index) => (
-                      <div
-                        key={index}
-                        className="w-6 h-6 overflow-hidden border-2 border-white rounded-full dark:border-gray-900"
-                      >
-                        <img
-                          width={24}
-                          height={24}
-                          src={teamImage}
-                          alt={`Team member ${index + 1}`}
-                          className="w-full size-6"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </TableCell>
-                <TableCell className="px-4 py-3 text-gray-500 text-start text-theme-sm dark:text-gray-400">
-                  <Badge
-                    size="sm"
-                    color={
-                      order.status === "Active"
-                        ? "success"
-                        : order.status === "Pending"
-                        ? "warning"
-                        : "error"
-                    }
-                  >
-                    {order.status}
-                  </Badge>
-                </TableCell>
-                <TableCell className="px-4 py-3 text-gray-500 text-theme-sm dark:text-gray-400">
-                  {order.budget}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <button
+          onClick={() => {
+            setIsEdit(false);
+            setForm({
+              title: "",
+              description: "",
+              category: "",
+              detailsContent: "",
+              productImage: null,
+            });
+            openModal();
+          }}
+          className="flex items-center gap-2 bg-blue-800 text-white px-4 py-2 rounded-lg"
+        >
+          <PlusCircle size={18} />
+          Add Product
+        </button>
       </div>
-    </div>
+
+      {/* TABLE */}
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white text-center">
+        <div className="max-w-full overflow-x-auto">
+          <Table>
+            <TableHeader className="border-b border-gray-200">
+              <TableRow className="table-products">
+                <TableCell isHeader>S.No</TableCell>
+                <TableCell isHeader>Image</TableCell>
+                <TableCell isHeader>Name</TableCell>
+                <TableCell isHeader>Category</TableCell>
+                <TableCell isHeader>Desc</TableCell>
+                <TableCell isHeader>Long Desc</TableCell>
+                <TableCell isHeader>Actions</TableCell>
+              </TableRow>
+            </TableHeader>
+
+            <TableBody>
+              {products.length > 0 ? (
+                products.map((item, index) => (
+                  <TableRow key={item._id}>
+                    <TableCell>{index + 1}</TableCell>
+
+                    <TableCell className="flex justify-center">
+                      <img
+                        src={`${storage}/${item.productImage}`}
+                        className="w-25 h-20 rounded-md object-contain"
+                      />
+                    </TableCell>
+
+                    <TableCell>{item.title}</TableCell>
+
+                    <TableCell>
+                      <Badge size="sm" color="success">
+                        {item.category?.name}
+                      </Badge>
+                    </TableCell>
+
+                    <TableCell>{item.description}</TableCell>
+                    <TableCell>{item.detailsContent}</TableCell>
+
+                    <TableCell className="flex items-center gap-3">
+                      {/* EDIT */}
+                      <button
+                        onClick={() => {
+                          setIsEdit(true);
+                          setEditProduct(item);
+                          setForm({
+                            title: item.title,
+                            description: item.description,
+                            category: item.category?._id,
+                            detailsContent: item.detailsContent,
+                            productImage: null,
+                          });
+                          openModal();
+                        }}
+                        className="text-blue-600 hover:text-blue-800"
+                      >
+                        <Pencil size={18} />
+                      </button>
+
+                      {/* DELETE */}
+                      <button
+                        onClick={() => confirmDelete(item._id)}
+                        className="text-red-600 hover:text-red-800"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <div className="text-center py-4 text-gray-500">
+                  No Products Found
+                </div>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      {/* -------------------------- PRODUCT MODAL ----------------------------- */}
+      <Modal isOpen={isOpen} onClose={closeModal} className="max-w-[700px] m-4">
+        <div className="no-scrollbar relative w-full max-w-[700px] overflow-y-auto rounded-3xl bg-white p-4 lg:p-11">
+          <h4 className="mb-2 text-2xl font-semibold">
+            {isEdit ? "Edit Product" : "Add Product"}
+          </h4>
+
+          <form onSubmit={handleSave} className="flex flex-col gap-4 mt-4">
+            <div>
+              <Label>Product Title</Label>
+              <Input
+                type="text"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <Label>Description</Label>
+              <textarea
+                className="border p-2 rounded w-full"
+                rows={5}
+                value={form.description}
+                onChange={(e) =>
+                  setForm({ ...form, description: e.target.value })
+                }
+              />
+            </div>
+
+            <div>
+              <Label>Details Content</Label>
+              <textarea
+                className="border p-2 rounded w-full"
+                rows={8}
+                value={form.detailsContent}
+                onChange={(e) =>
+                  setForm({ ...form, detailsContent: e.target.value })
+                }
+              />
+            </div>
+
+            <div>
+              <Label>Category</Label>
+              <select
+                className="border p-2 rounded w-full"
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+              >
+                <option value="">Choose Category</option>
+                {categories.map((cat) => (
+                  <option key={cat._id} value={cat._id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <Label>Product Image</Label>
+              <label className="border border-gray-300 p-4 rounded-lg flex flex-col items-center gap-2 cursor-pointer hover:bg-gray-50">
+                <ImageIcon className="text-gray-500" size={40} />
+                <span className="text-sm text-gray-600">
+                  {form.productImage ? form.productImage.name : "Choose Image"}
+                </span>
+                <input
+                  type="file"
+                  className="hidden"
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      productImage: e.target.files?.[0] || null,
+                    })
+                  }
+                />
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <Button size="sm" variant="outline" onClick={closeModal}>
+                Cancel
+              </Button>
+              <button
+                type="submit"
+                className="px-4 py-2 bg-blue-600 text-white rounded-sm"
+              >
+                {isEdit ? "Update" : "Save"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </Modal>
+
+      {/* -------------------------- DELETE CONFIRM MODAL ----------------------------- */}
+      <Modal
+        isOpen={deleteModal}
+        onClose={() => setDeleteModal(false)}
+        className="max-w-[400px] m-4"
+      >
+        <div className="bg-white p-6 rounded-2xl text-center">
+          <h4 className="text-xl font-semibold mb-2">Delete Product?</h4>
+
+          <p className="text-gray-600 mb-6">
+            Are you sure you want to delete this product?
+          </p>
+
+          <div className="flex justify-center gap-3">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setDeleteModal(false)}
+            >
+              Cancel
+            </Button>
+
+            <Button
+              size="sm"
+              className="bg-red-600 text-white"
+              onClick={handleDelete}
+            >
+              Delete
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 }
